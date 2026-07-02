@@ -3,6 +3,8 @@
 # baseline 与 rehearsal 永不删除。每场演示前运行一次。
 set -euo pipefail
 cd "$(dirname "$0")"
+# 防御：snapshots 目录缺失时自动重建，避免 find 在 set -e 下中断
+mkdir -p snapshots
 
 if [ ! -d snapshots/baseline ]; then
   echo "错误：snapshots/baseline 不存在，无法恢复初始骨架" >&2
