@@ -101,7 +101,11 @@ function createApp(overrides = {}) {
     broadcast("log", { text: `📸 已自动备份当前版本（${snap.name}），随时可以撤销这一轮` });
 
     const { cmd, args, cwd } = buildEngineCommand(config.ENGINE, prompt, config.GAME_DIR);
-    const child = spawn(cmd, args, { cwd });
+    // stdio: ['ignore', ...] — 不给子进程留一个悬空的 stdin 管道。
+    // codex exec 在 stdin 是打开但从不关闭/写入的管道时会打印
+    // "Reading additional input from stdin..." 并挂起等待 EOF，
+    // 导致每一轮施工都跑满整个超时时间才被强制杀死（Task 7 彩排实测）。
+    const child = spawn(cmd, args, { cwd, stdio: ["ignore", "pipe", "pipe"] });
     let timedOut = false;
     const timer = setTimeout(() => {
       timedOut = true;

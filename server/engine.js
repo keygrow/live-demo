@@ -43,13 +43,15 @@ function baseName(p) {
   return p ? path.basename(String(p)) : "文件";
 }
 
-// codex exec --json：每行 {"id":..,"msg":{"type":...}}
-// 事件类型以真实输出为准（Task 7 彩排时校对），未知类型一律返回 null，绝不报错。
+// codex exec --json（codex-cli 0.139.0 实测）：每行是顶层事件对象 {"type":...}。
+// 早期/文档中的 {"msg":{"type":...}} 包装形式已不再出现，但为了兼容仍先尝试 obj.msg，
+// 找不到再退回 obj 本身。未知类型一律返回 null，绝不报错。
 function translateCodex(obj) {
-  const msg = obj && obj.msg;
+  const msg = (obj && obj.msg && typeof obj.msg.type === "string") ? obj.msg : obj;
   if (!msg || typeof msg.type !== "string") return null;
   switch (msg.type) {
     case "task_started":
+    case "thread.started":
       return "🤖 AI 已接单，开始分析需求…";
     case "agent_reasoning":
       return "🧠 思考中…";
@@ -65,6 +67,29 @@ function translateCodex(obj) {
       return `💬 AI：${truncate(msg.message)}`;
     case "task_complete":
       return "✅ 引擎报告：本轮施工完成";
+    case "item.completed": {
+      const item = msg.item || {};
+      if (item.type === "agent_message") return `💬 AI：${truncate(item.text)}`;
+      if (item.type === "command_execution") return `🔧 执行命令：${truncate(item.command)}`;
+      if (item.type === "file_change") {
+        const changes = Array.isArray(item.changes) ? item.changes : [];
+        const names = changes.map((c) => baseName(c.path)).join("、");
+        return `✏️ 代码改动已生成${names ? `：${names}` : ""}`;
+      }
+      if (item.type === "reasoning") return "🧠 思考中…";
+      if (item.type === "mcp_tool_call") return `🔧 调用工具：${item.server || ""}/${item.tool || ""}`;
+      return null;
+    }
+    case "turn.completed":
+      return "✅ 引擎报告：本轮施工完成";
+    case "turn.failed":
+    case "error":
+      return "⚠️ 引擎报告：施工出错";
+    // item.started / turn.started 只是"开始"通知，对应的 item.completed / turn.completed
+    // 会带来更完整的信息，这里保持静默，避免每个事件重复两条日志。
+    case "item.started":
+    case "turn.started":
+      return null;
     default:
       return null;
   }

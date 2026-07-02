@@ -73,3 +73,66 @@ test("exec_command_begin 的 command 非数组也不抛错", () => {
   assert.equal(t({ type: "exec_command_begin" }), "🔧 执行命令：");
   assert.doesNotThrow(() => t({ type: "exec_command_begin", command: 42 }));
 });
+
+// 以下样例来自 Task 7 彩排实测（codex-cli 0.139.0，`codex exec --json`）：
+// 真实事件是顶层对象 {"type":...}，不是文档假设的 {"msg":{"type":...}} 包装。
+test("codex 真实事件（顶层 type，无 msg 包装）翻译成中文", () => {
+  const t = (obj) => translateEvent("codex", JSON.stringify(obj));
+  assert.equal(
+    t({ type: "thread.started", thread_id: "abc" }),
+    "🤖 AI 已接单，开始分析需求…"
+  );
+  assert.equal(t({ type: "turn.started" }), null);
+  assert.match(
+    t({
+      type: "item.completed",
+      item: { id: "item_0", type: "agent_message", text: "我先看看代码" },
+    }),
+    /💬 AI：我先看看代码/
+  );
+  assert.match(
+    t({
+      type: "item.completed",
+      item: {
+        id: "item_1",
+        type: "command_execution",
+        command: "sed -n '1,8p' game.js",
+      },
+    }),
+    /🔧 执行命令：sed -n/
+  );
+  assert.match(
+    t({
+      type: "item.completed",
+      item: {
+        id: "item_3",
+        type: "file_change",
+        changes: [{ path: "/private/tmp/codex-probe/game.js", kind: "update" }],
+      },
+    }),
+    /✏️ 代码改动已生成：game\.js/
+  );
+  assert.equal(
+    t({ type: "turn.completed", usage: { input_tokens: 1 } }),
+    "✅ 引擎报告：本轮施工完成"
+  );
+});
+
+test("codex mcp_tool_call item 翻译成中文（实测：引擎内置浏览器校验调用）", () => {
+  const t = (obj) => translateEvent("codex", JSON.stringify(obj));
+  assert.match(
+    t({
+      type: "item.completed",
+      item: { id: "item_17", type: "mcp_tool_call", server: "node_repl", tool: "js" },
+    }),
+    /🔧 调用工具：node_repl\/js/
+  );
+});
+
+test("codex item.started 静默，避免和 item.completed 重复", () => {
+  const t = (obj) => translateEvent("codex", JSON.stringify(obj));
+  assert.equal(
+    t({ type: "item.started", item: { id: "item_1", type: "command_execution" } }),
+    null
+  );
+});
