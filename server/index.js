@@ -37,7 +37,17 @@ function createApp(overrides = {}) {
 
   function broadcast(event, data) {
     const payload = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
-    for (const res of sseClients) res.write(payload);
+    for (const res of [...sseClients]) {
+      if (res.destroyed || res.writableEnded) {
+        sseClients.delete(res);
+        continue;
+      }
+      try {
+        res.write(payload);
+      } catch {
+        sseClients.delete(res);
+      }
+    }
   }
 
   function sendJSON(res, code, obj) {
@@ -71,16 +81,19 @@ function createApp(overrides = {}) {
   }
 
   async function handlePrompt(req, res) {
+    if (busy) return sendJSON(res, 409, { error: "上一轮施工还没结束，请稍候" });
+    busy = true; // 立刻占位，防止并发请求穿过检查
     let prompt = "";
     try {
       prompt = String(JSON.parse(await readBody(req)).prompt || "").trim();
     } catch {
+      busy = false;
       return sendJSON(res, 400, { error: "请求体不是合法 JSON" });
     }
-    if (!prompt) return sendJSON(res, 400, { error: "prompt 不能为空" });
-    if (busy) return sendJSON(res, 409, { error: "上一轮施工还没结束，请稍候" });
-
-    busy = true;
+    if (!prompt) {
+      busy = false;
+      return sendJSON(res, 400, { error: "prompt 不能为空" });
+    }
     const startedAt = Date.now();
     const snap = store.create("auto");
     broadcast("state", currentState());
@@ -147,6 +160,7 @@ function createApp(overrides = {}) {
       res.write(`event: state\ndata: ${JSON.stringify(currentState())}\n\n`);
       sseClients.add(res);
       req.on("close", () => sseClients.delete(res));
+      res.on("error", () => sseClients.delete(res));
       return;
     }
     if (p === "/api/state" && req.method === "GET") {

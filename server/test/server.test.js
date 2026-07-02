@@ -159,3 +159,26 @@ test("SSE：prompt 全程收到 log 与 reload 事件", async (t) => {
   assert.ok(events.includes("log"), `期望有 log 事件，实际: ${events}`);
   assert.ok(events.includes("reload"), `期望有 reload 事件，实际: ${events}`);
 });
+
+test("并发 POST /api/prompt 只有一个成功，另一个 409", async (t) => {
+  const { base } = setup(t);
+  const [r1, r2] = await Promise.all([
+    postJSON(`${base}/api/prompt`, { prompt: "并发一" }),
+    postJSON(`${base}/api/prompt`, { prompt: "并发二" }),
+  ]);
+  const statuses = [r1.status, r2.status].sort();
+  assert.deepEqual(statuses, [200, 409]);
+  await waitIdle(base);
+});
+
+test("SSE 客户端断开后服务器仍正常广播", async (t) => {
+  const { base } = setup(t);
+  const es = await fetch(`${base}/api/events`);
+  const reader = es.body.getReader();
+  await reader.read(); // 收到初始 state 事件
+  await reader.cancel(); // 断开
+  const res = await postJSON(`${base}/api/save`, {}); // 触发广播
+  assert.equal(res.status, 200);
+  const s = await (await fetch(`${base}/api/state`)).json();
+  assert.equal(s.latestSave, "save-1");
+});
