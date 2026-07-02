@@ -3,6 +3,7 @@ const assert = require("node:assert");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
+const http = require("node:http");
 const { createApp } = require("../index");
 
 function setup(t) {
@@ -160,18 +161,60 @@ test("SSE：prompt 全程收到 log 与 reload 事件", async (t) => {
   assert.ok(events.includes("reload"), `期望有 reload 事件，实际: ${events}`);
 });
 
-test("并发 POST /api/prompt 只有一个成功，另一个 409", async (t) => {
+test("并发 POST /api/prompt 只有一个成功，另一个 409（body 未发完时即占位）", async (t) => {
   const { base } = setup(t);
-  const [r1, r2] = await Promise.all([
-    postJSON(`${base}/api/prompt`, { prompt: "并发一" }),
-    postJSON(`${base}/api/prompt`, { prompt: "并发二" }),
-  ]);
-  const statuses = [r1.status, r2.status].sort();
-  assert.deepEqual(statuses, [200, 409]);
+  const url = new URL(`${base}/api/prompt`);
+
+  // 请求 A：只发送一半 body，故意不结束请求，确保服务器在
+  // A 的 body 读取完成之前就已经把请求分派给 handlePrompt。
+  // 若 busy 检查发生在 await readBody 之后（修复前的 bug），
+  // A 在这个阶段根本不会占用 busy，B 就会拿到 200 而不是 409。
+  const fullBody = JSON.stringify({ prompt: "并发一，这是一个足够长的 prompt 用于制造半包" });
+  const half = fullBody.slice(0, Math.floor(fullBody.length / 2));
+  const rest = fullBody.slice(Math.floor(fullBody.length / 2));
+
+  const reqA = http.request(url, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "Content-Length": Buffer.byteLength(fullBody),
+    },
+  });
+  const resAPromise = new Promise((resolve, reject) => {
+    reqA.on("response", (res) => {
+      let data = "";
+      res.on("data", (c) => (data += c));
+      res.on("end", () => resolve({ status: res.statusCode, body: data }));
+    });
+    reqA.on("error", reject);
+  });
+  reqA.write(half); // headers 已发出、body 未写完，请求已被服务器分派
+
+  // 等待，确保 A 的 handlePrompt 已经开始执行（并同步占位 busy）
+  // 但 A 的 readBody 仍在等待剩余的 body。
+  await new Promise((r) => setTimeout(r, 50));
+
+  // 请求 B：完整请求，此时 A 仍未结束。
+  const resB = await postJSON(`${base}/api/prompt`, { prompt: "并发二" });
+  assert.equal(
+    resB.status,
+    409,
+    "A 的 body 尚未发完时，B 应立即被拒绝（说明 busy 在分派时已同步占位）"
+  );
+
+  // 补完 A 的 body，A 应当正常完成并返回 200。
+  reqA.end(rest);
+  const resA = await resAPromise;
+  assert.equal(resA.status, 200, "A 应该是那个成功占位并执行的请求");
+
   await waitIdle(base);
 });
 
 test("SSE 客户端断开后服务器仍正常广播", async (t) => {
+  // 注：这里只覆盖“干净断开”路径（reader.cancel() → req 的 close 事件，
+  // sseClients 被正常移除）。broadcast() 里针对写入已死 socket 的
+  // try/catch 加固（应对更粗暴的连接中断场景）无法从客户端可靠地
+  // 确定性复现，属于代码评审覆盖的范围，而非本测试覆盖的范围。
   const { base } = setup(t);
   const es = await fetch(`${base}/api/events`);
   const reader = es.body.getReader();
