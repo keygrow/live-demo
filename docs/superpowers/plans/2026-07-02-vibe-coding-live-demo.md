@@ -719,7 +719,7 @@ git commit -m "feat: engine adapter (codex/claude/fake) with Chinese log transla
     - `GET /api/state` → `{ busy: boolean, engine: string, snapshots: [{name,kind,num}], latestSave: string|null }`
     - `POST /api/prompt` body `{prompt: string}` → 200 `{ok:true, snapshot:"auto-N"}`；空 prompt 400；施工中 409（错误体一律 `{error: "<中文>"}`）
     - `POST /api/save` → 200 `{ok:true, snapshot:"save-N"}`
-    - `POST /api/rollback` → 200 `{ok:true, restored:"save-N"|"baseline"}`；无可回退目标 400
+    - `POST /api/rollback` body 可选 `{target?: string}`（只接受 `save-N` 或 `"baseline"`，非法 target 400）→ 200 `{ok:true, restored:"save-N"|"baseline"}`；缺省 target 时恢复最近存档（无存档则 baseline）；无可回退目标 400
     - `GET /api/events` → SSE 流，事件类型：`log`（data `{text}`）、`reload`（data `{}`）、`state`（data 同 `/api/state`）
     - `GET /game/...` → 托管 GAME_DIR；`GET /versions/<name>/...` → 托管 SNAPSHOTS_DIR/<name>；其余路径 → 托管 CONSOLE_DIR；全部 `Cache-Control: no-store`
   - 行为约定：`/api/prompt` 先自动快照再启动引擎；引擎 stdout 逐行经 `translateEvent` 翻译后广播 `log`；引擎结束（成功/失败/超时 150 秒杀进程）后广播 `log` 总结 + `reload` + `state`
@@ -820,6 +820,23 @@ test("POST /api/rollback 恢复最近存档", async (t) => {
   const res = await postJSON(`${base}/api/rollback`, {});
   assert.equal((await res.json()).restored, "save-1");
   assert.equal(fs.readFileSync(path.join(gameDir, "game.js"), "utf8"), "// v1\n");
+});
+
+test("POST /api/rollback 可指定恢复任意存档", async (t) => {
+  const { base, gameDir } = setup(t);
+  await postJSON(`${base}/api/save`, {}); // save-1 = v1
+  fs.writeFileSync(path.join(gameDir, "game.js"), "// v2\n");
+  await postJSON(`${base}/api/save`, {}); // save-2 = v2
+  fs.writeFileSync(path.join(gameDir, "game.js"), "// v3\n");
+  const res = await postJSON(`${base}/api/rollback`, { target: "save-1" });
+  assert.equal((await res.json()).restored, "save-1");
+  assert.equal(fs.readFileSync(path.join(gameDir, "game.js"), "utf8"), "// v1\n");
+});
+
+test("POST /api/rollback 拒绝非法 target（如 auto-N）", async (t) => {
+  const { base } = setup(t);
+  const res = await postJSON(`${base}/api/rollback`, { target: "auto-1" });
+  assert.equal(res.status, 400);
 });
 
 test("POST /api/rollback 无存档且无 baseline 返回 400", async (t) => {
@@ -1050,7 +1067,17 @@ function createApp(overrides = {}) {
     }
     if (p === "/api/rollback" && req.method === "POST") {
       if (busy) return sendJSON(res, 409, { error: "施工中不能回退" });
-      const target = store.latestSave() || "baseline";
+      let target = null;
+      try {
+        const raw = await readBody(req);
+        target = raw ? String(JSON.parse(raw).target || "").trim() || null : null;
+      } catch {
+        return sendJSON(res, 400, { error: "请求体不是合法 JSON" });
+      }
+      if (target && target !== "baseline" && !/^save-\d+$/.test(target)) {
+        return sendJSON(res, 400, { error: "只能恢复到存档（save-N）或初始版 baseline" });
+      }
+      if (!target) target = store.latestSave() || "baseline";
       try {
         store.restore(target);
       } catch (err) {
@@ -1215,18 +1242,29 @@ function renderState(s) {
   saveInfo.textContent = s.latestSave ? `上次存档：${s.latestSave}` : "还没有存档";
 
   timeline.innerHTML = "";
-  const v0 = document.createElement("button");
-  v0.className = "version";
-  v0.textContent = "v0 初始版";
-  v0.onclick = () => window.open("/versions/baseline/", "_blank");
-  timeline.appendChild(v0);
-  saves.forEach((v, i) => {
-    const b = document.createElement("button");
-    b.className = "version";
-    b.textContent = `v${i + 1}（${v.name}）`;
-    b.onclick = () => window.open(`/versions/${v.name}/`, "_blank");
-    timeline.appendChild(b);
-  });
+  addVersionChip("v0 初始版", "baseline");
+  saves.forEach((v, i) => addVersionChip(`v${i + 1}（${v.name}）`, v.name));
+}
+
+// 每个版本一个条目：查看（新标签页试玩）+ 恢复（把游戏恢复到该版本）
+function addVersionChip(label, name) {
+  const wrap = document.createElement("div");
+  wrap.className = "version";
+  const text = document.createElement("span");
+  text.textContent = label;
+  const viewBtn = document.createElement("button");
+  viewBtn.type = "button";
+  viewBtn.textContent = "查看";
+  viewBtn.onclick = () => window.open(`/versions/${name}/`, "_blank");
+  const restoreBtn = document.createElement("button");
+  restoreBtn.type = "button";
+  restoreBtn.textContent = "恢复";
+  restoreBtn.onclick = async () => {
+    if (!confirm(`确定把游戏恢复到 ${label} 吗？当前未存档的改动会丢失。`)) return;
+    await api("/api/rollback", { target: name });
+  };
+  wrap.append(text, viewBtn, restoreBtn);
+  timeline.appendChild(wrap);
 }
 
 $("promptForm").addEventListener("submit", async (e) => {
@@ -1395,9 +1433,18 @@ button:disabled {
   flex-wrap: wrap;
 }
 .version {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   font-size: 16px;
-  padding: 8px 12px;
+  padding: 6px 10px;
   background: #2a2f4a;
+  border-radius: 10px;
+}
+.version button {
+  font-size: 15px;
+  padding: 6px 10px;
+  background: #3b4370;
 }
 ```
 
@@ -1412,7 +1459,8 @@ cd /Users/allenwang/startup/live-game-demo && VIBE_ENGINE=fake node server/index
 2. 输入"加个炸弹"回车 → 输入框与按钮锁定、状态变"🛠 施工中…" → 日志依次出现"收到需求 / 已自动备份 / AI 已接单 / 正在修改代码 / 施工完成" → 游戏自动刷新（`game/game.js` 尾部出现 `// fake-engine: 加个炸弹`）。
 3. 点"💾 存档" → 日志"已存档：save-2"，时间线出现 v1，"上次存档"更新。
 4. 再提交一轮 prompt，然后点"⏪ 回退" → confirm 弹窗 → 确认后日志"已回退到 save-2"，`game/game.js` 里第二轮追加的注释消失。
-5. 点时间线上的 v1 → 新标签页打开该版本游戏可玩。
+5. 点时间线上 v1 的"查看" → 新标签页打开该版本游戏可玩。
+6. 再存一档形成 v2 后继续提交一轮 prompt，然后点 v1 的"恢复" → confirm 弹窗 → 确认后日志"已回退到 save-…"，游戏内容恢复到 v1（而非最近存档 v2）。
 
 验证完 Ctrl-C 停掉服务器，并还原被假引擎弄脏的施工区：
 
