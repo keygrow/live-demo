@@ -66,3 +66,10 @@ test("垃圾行与未知事件返回 null", () => {
   assert.equal(translateEvent("codex", JSON.stringify({ msg: { type: "who_knows" } })), null);
   assert.equal(translateEvent("claude", JSON.stringify({ type: "who_knows" })), null);
 });
+
+test("exec_command_begin 的 command 非数组也不抛错", () => {
+  const t = (msg) => translateEvent("codex", JSON.stringify({ msg }));
+  assert.equal(t({ type: "exec_command_begin", command: "ls -la" }), "🔧 执行命令：ls -la");
+  assert.equal(t({ type: "exec_command_begin" }), "🔧 执行命令：");
+  assert.doesNotThrow(() => t({ type: "exec_command_begin", command: 42 }));
+});

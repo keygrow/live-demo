@@ -53,8 +53,10 @@ function translateCodex(obj) {
       return "🤖 AI 已接单，开始分析需求…";
     case "agent_reasoning":
       return "🧠 思考中…";
-    case "exec_command_begin":
-      return `🔧 执行命令：${truncate((msg.command || []).join(" "))}`;
+    case "exec_command_begin": {
+      const cmdText = Array.isArray(msg.command) ? msg.command.join(" ") : String(msg.command ?? "");
+      return `🔧 执行命令：${truncate(cmdText)}`;
+    }
     case "patch_apply_begin":
       return "✏️ 正在修改代码…";
     case "turn_diff":
@@ -103,8 +105,12 @@ function translateEvent(engine, line) {
   } catch {
     return null;
   }
-  if (engine === "codex" || engine === "fake") return translateCodex(obj);
-  if (engine === "claude") return translateClaude(obj);
+  try {
+    if (engine === "codex" || engine === "fake") return translateCodex(obj);
+    if (engine === "claude") return translateClaude(obj);
+  } catch {
+    return null;
+  }
   return null;
 }
 
