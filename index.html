@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>留馀外国语中学闯关挑战</title>
+    <link rel="stylesheet" href="styles.css" />
+    <script src="gameConfig.js"></script>
+    <script src="game.js" defer></script>
+  </head>
+  <body>
+    <div class="page-shell">
+      <div class="background-glow glow-one"></div>
+      <div class="background-glow glow-two"></div>
+
+      <header class="top-panel">
+        <div class="title-block">
+          <p class="eyebrow">AI Vibe Coding Live Demo</p>
+          <h1 id="gameTitle">留馀外国语中学闯关挑战</h1>
+          <p id="subtitle">从一个想法开始，把它做成作品</p>
+          <div class="school-chip">
+            <span class="chip-label">学校</span>
+            <strong id="schoolName">留馀外国语中学</strong>
+          </div>
+        </div>
+
+        <div class="hud-panel">
+          <div class="hud-item">
+            <span class="hud-label">分数</span>
+            <strong id="scoreValue">0</strong>
+          </div>
+          <div class="hud-item">
+            <span class="hud-label">生命值</span>
+            <strong id="livesValue">3</strong>
+          </div>
+          <div class="hud-item">
+            <span class="hud-label">进度</span>
+            <strong id="progressValue">0%</strong>
+          </div>
+        </div>
+      </header>
+
+      <main class="main-layout">
+        <section class="stage-card">
+          <div class="stage-banner">
+            <div class="banner-copy">
+              <span class="banner-tag">互动闯关</span>
+              <p id="stageDescription">收集想法能量，避开拖延怪，突破知识关卡。</p>
+            </div>
+            <div class="banner-actions">
+              <button id="restartButton" class="action-button secondary-button" type="button">重新开始</button>
+              <button id="demoButton" class="action-button" type="button">演示模式</button>
+            </div>
+          </div>
+
+          <div id="gameViewport" class="game-viewport" aria-label="小游戏区域">
+            <div class="scan-lines"></div>
+            <div class="floating-particles" aria-hidden="true"></div>
+            <div id="world" class="game-world">
+              <div class="world-grid"></div>
+              <div class="campus-horizon horizon-one"></div>
+              <div class="campus-horizon horizon-two"></div>
+              <div id="platform" class="platform"></div>
+              <div id="player" class="player" aria-label="玩家角色">
+                <span id="playerEmoji">🦸</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="touch-controls" aria-label="屏幕控制按钮">
+            <button class="control-button" data-control="left" type="button">◀ 左移</button>
+            <button class="control-button" data-control="jump" type="button">⤒ 跳跃</button>
+            <button class="control-button" data-control="right" type="button">右移 ▶</button>
+          </div>
+
+          <footer class="bottom-panel">
+            <div class="control-hints">
+              <strong>操作提示</strong>
+              <p>键盘：方向键 / A D 移动，空格跳跃。也支持屏幕按钮现场演示。</p>
+            </div>
+            <div id="statusMessage" class="status-message">准备出发，收集第一枚想法能量吧。</div>
+          </footer>
+        </section>
+
+        <aside class="side-panel">
+          <section class="config-preview">
+            <div class="panel-title-row">
+              <h2>配置预览</h2>
+              <span class="panel-pill">gameConfig.js</span>
+            </div>
+            <dl id="configPreviewList" class="preview-list">
+              <div>
+                <dt>学校</dt>
+                <dd id="previewSchool">留馀外国语中学</dd>
+              </div>
+              <div>
+                <dt>角色</dt>
+                <dd id="previewHero">校园英雄</dd>
+              </div>
+              <div>
+                <dt>风格</dt>
+                <dd id="previewTheme">blue-tech</dd>
+              </div>
+              <div>
+                <dt>题目数</dt>
+                <dd id="previewQuestions">1</dd>
+              </div>
+            </dl>
+          </section>
+
+          <section class="legend-panel">
+            <h2>关卡说明</h2>
+            <div class="legend-items">
+              <div class="legend-item">
+                <span id="legendCollectibleIcon" class="legend-icon">💡</span>
+                <div>
+                  <strong id="legendCollectibleName">想法能量</strong>
+                  <p>收集后增加分数。</p>
+                </div>
+              </div>
+              <div class="legend-item">
+                <span id="legendObstacleIcon" class="legend-icon">👾</span>
+                <div>
+                  <strong id="legendObstacleName">拖延怪</strong>
+                  <p>碰到会扣生命并后退。</p>
+                </div>
+              </div>
+              <div class="legend-item">
+                <span class="legend-icon">🧠</span>
+                <div>
+                  <strong>知识关卡</strong>
+                  <p>答对才能打开知识门继续前进。</p>
+                </div>
+              </div>
+              <div class="legend-item">
+                <span id="legendGoalIcon" class="legend-icon">🚀</span>
+                <div>
+                  <strong id="legendGoalName">作品发布台</strong>
+                  <p>抵达终点完成从想法到作品的挑战。</p>
+                </div>
+              </div>
+            </div>
+          </section>
+        </aside>
+      </main>
+
+      <p class="host-tip">
+        主持人提示：现场可以修改 gameConfig.js：学校名、角色、风格、题目和通关文案。
+      </p>
+    </div>
+
+    <div id="quizModal" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="quizQuestion">
+      <div class="modal-card">
+        <div class="modal-header">
+          <span class="modal-tag">知识关卡</span>
+          <h2 id="quizQuestion">题目加载中...</h2>
+        </div>
+        <div id="quizOptions" class="option-list"></div>
+        <p id="quizFeedback" class="quiz-feedback">请选择一个答案。</p>
+      </div>
+    </div>
+
+    <div id="victoryOverlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="victoryTitle">
+      <div class="modal-card victory-card">
+        <span class="victory-icon" id="victoryGoalIcon">🚀</span>
+        <h2 id="victoryTitle">挑战完成</h2>
+        <p id="victoryMessage">恭喜完成从想法到作品的挑战！</p>
+        <button id="playAgainButton" class="action-button" type="button">再来一次</button>
+      </div>
+    </div>
+  </body>
+</html>
