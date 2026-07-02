@@ -14,7 +14,7 @@
 - Node ≥ 20（需要 `fs.cpSync`、`node:test`）。
 - 页面与施工日志所有文案一律中文（引擎原始输出只留在服务器终端）。
 - AI 只允许修改 `game/` 目录；`server/`、`console/` 是防弹区。
-- 服务端口固定 5173；单轮施工超时 150 秒（150000 毫秒）。
+- 服务端口固定 5173；单轮施工超时 240 秒（240000 毫秒，实测 codex ~102s / claude ~140s 后调整）。
 - 事件推送用 SSE（Server-Sent Events），不用 WebSocket。
 - 快照命名 `auto-<n>` / `save-<n>`，编号跨类型单调递增；`baseline`、`rehearsal` 目录受保护，任何清理逻辑不得删除。
 - 主引擎 `codex exec`（codex-cli 0.139.0 已装），备用 `claude -p`（2.1.198 已装），测试用 `fake` 引擎；用环境变量 `VIBE_ENGINE` 切换。
@@ -253,8 +253,8 @@ module.exports = {
   SNAPSHOTS_DIR: path.join(ROOT, "snapshots"),
   // 引擎："codex"（主）| "claude"（备用）| "fake"（测试/彩排）
   ENGINE: process.env.VIBE_ENGINE || "codex",
-  // 单轮施工超时（毫秒）
-  ENGINE_TIMEOUT_MS: 150000,
+  // 单轮施工超时（毫秒）。实测 codex ~102s、claude ~140s/轮，240s 留足余量
+  ENGINE_TIMEOUT_MS: 240000,
 };
 ```
 
@@ -722,7 +722,7 @@ git commit -m "feat: engine adapter (codex/claude/fake) with Chinese log transla
     - `POST /api/rollback` body 可选 `{target?: string}`（只接受 `save-N` 或 `"baseline"`，非法 target 400）→ 200 `{ok:true, restored:"save-N"|"baseline"}`；缺省 target 时恢复最近存档（无存档则 baseline）；无可回退目标 400
     - `GET /api/events` → SSE 流，事件类型：`log`（data `{text}`）、`reload`（data `{}`）、`state`（data 同 `/api/state`）
     - `GET /game/...` → 托管 GAME_DIR；`GET /versions/<name>/...` → 托管 SNAPSHOTS_DIR/<name>；其余路径 → 托管 CONSOLE_DIR；全部 `Cache-Control: no-store`
-  - 行为约定：`/api/prompt` 先自动快照再启动引擎；引擎 stdout 逐行经 `translateEvent` 翻译后广播 `log`；引擎结束（成功/失败/超时 150 秒杀进程）后广播 `log` 总结 + `reload` + `state`
+  - 行为约定：`/api/prompt` 先自动快照再启动引擎；引擎 stdout 逐行经 `translateEvent` 翻译后广播 `log`；引擎结束（成功/失败/超时 240 秒杀进程）后广播 `log` 总结 + `reload` + `state`
 
 - [ ] **Step 1: 写失败测试 server/test/server.test.js**
 
