@@ -26,7 +26,7 @@ live-game-demo/
 ├── run.sh               一键启动：起服务器并打开浏览器
 ├── clean.sh             一键清理：删除所有快照/历史，game/ 恢复为初始骨架
 ├── server/              Vibe 服务器（Node，防弹区，AI 不允许修改）
-│   └── index.js         托管静态文件、调用 AI 引擎、快照管理、WebSocket 热重载
+│   └── index.js         托管静态文件、调用 AI 引擎、快照管理、SSE 热重载
 ├── console/             控制台前端（防弹区，AI 不允许修改）
 │   ├── index.html       左侧游戏 iframe + 右侧控制台栏
 │   ├── console.js       prompt 框、施工日志、存档/回退、版本时间线
@@ -46,7 +46,7 @@ live-game-demo/
 **核心数据流**：
 控制台输入 prompt → POST 到服务器 → 服务器先自动快照 `game/` →
 执行 `codex exec --full-auto`（工作目录限定为 `game/`）→
-解析引擎的 JSON 事件流，翻译成中文日志经 WebSocket 实时推送到控制台 →
+解析引擎的 JSON 事件流，翻译成中文日志经 SSE（Server-Sent Events）实时推送到控制台 →
 施工完成后推送 reload 事件 → iframe 内游戏自动刷新见效。
 
 **引擎适配层**：AI 引擎抽象为一个接口，配置项在两个实现之间切换：
@@ -136,7 +136,7 @@ live-game-demo/
 
 ## 7. 运维脚本
 
-- **run.sh**：启动 Node 服务器（含 WebSocket），自动打开浏览器到控制台页面。
+- **run.sh**：启动 Node 服务器（含 SSE 推送），自动打开浏览器到控制台页面。
   **不修改任何现有状态**：游戏即 game/ 当前内容，服务器启动时扫描 snapshots/
   重建版本时间线（快照目录即全部状态，无额外数据库），存档编号接续已有最大号。
   启动时终端打印状态提示（如"检测到 4 个存档，从上次状态继续；
