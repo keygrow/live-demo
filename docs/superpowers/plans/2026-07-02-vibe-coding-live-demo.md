@@ -19,7 +19,7 @@
 - 快照命名 `auto-<n>` / `save-<n>`，编号跨类型单调递增；`baseline`、`rehearsal` 目录受保护，任何清理逻辑不得删除。
 - 主引擎 `codex exec`（codex-cli 0.139.0 已装），备用 `claude -p`（2.1.198 已装），测试用 `fake` 引擎；用环境变量 `VIBE_ENGINE` 切换。
 - 静态响应一律 `Cache-Control: no-store`（热重载必须拿到最新文件）。
-- 运行测试统一用：`node --test server/test/`。
+- 运行测试统一用：`node --test server/test/*.test.js`。
 
 ---
 
@@ -349,7 +349,7 @@ test("clean 删除 auto/save，保留 baseline 与 rehearsal", () => {
 - [ ] **Step 3: 运行测试确认失败**
 
 ```bash
-cd /Users/allenwang/startup/live-game-demo && node --test server/test/
+cd /Users/allenwang/startup/live-game-demo && node --test server/test/*.test.js
 ```
 
 预期：FAIL，报错 `Cannot find module '../snapshots'`。
@@ -428,7 +428,7 @@ module.exports = { createSnapshotStore };
 - [ ] **Step 5: 运行测试确认通过**
 
 ```bash
-node --test server/test/
+node --test server/test/*.test.js
 ```
 
 预期：全部 PASS（8 个测试）。
@@ -533,7 +533,7 @@ test("垃圾行与未知事件返回 null", () => {
 - [ ] **Step 2: 运行测试确认失败**
 
 ```bash
-node --test server/test/
+node --test server/test/*.test.js
 ```
 
 预期：engine.test.js 全部 FAIL（`Cannot find module '../engine'`），snapshots 测试仍 PASS。
@@ -688,7 +688,7 @@ if (process.env.FAKE_HANG === "1") {
 - [ ] **Step 5: 运行测试确认通过**
 
 ```bash
-node --test server/test/
+node --test server/test/*.test.js
 ```
 
 预期：全部 PASS（snapshots 8 个 + engine 8 个）。
@@ -1123,7 +1123,7 @@ if (require.main === module) {
 - [ ] **Step 4: 运行测试确认通过**
 
 ```bash
-node --test server/test/
+node --test server/test/*.test.js
 ```
 
 预期：全部 PASS（8 + 8 + 8 个测试）。
@@ -1620,7 +1620,7 @@ cp -R game snapshots/rehearsal
 - [ ] **Step 7: 运行全部测试 + 最终提交**
 
 ```bash
-node --test server/test/
+node --test server/test/*.test.js
 ```
 
 预期：全部 PASS。

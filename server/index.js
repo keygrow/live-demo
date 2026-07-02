@@ -224,11 +224,12 @@ if (require.main === module) {
       gameDir: baseConfig.GAME_DIR,
       snapshotsDir: baseConfig.SNAPSHOTS_DIR,
     });
-    const n = store.list().length;
+    const all = store.list();
+    const saves = all.filter((s) => s.kind === "save").length;
     console.log(`Vibe 服务器已启动：http://localhost:${baseConfig.PORT}（引擎：${baseConfig.ENGINE}）`);
     console.log(
-      n > 0
-        ? `检测到 ${n} 个历史快照，从上次状态继续；如需全新开始请先运行 ./clean.sh`
+      all.length > 0
+        ? `检测到 ${saves} 个存档（共 ${all.length} 个快照），从上次状态继续；如需全新开始请先运行 ./clean.sh`
         : "全新开始"
     );
   });

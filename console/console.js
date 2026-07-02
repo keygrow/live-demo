@@ -127,9 +127,10 @@ es.onerror = () => {
   const { ok, data } = await api("/api/state");
   if (ok) {
     renderState(data);
+    const saveCount = data.snapshots.filter((v) => v.kind === "save").length;
     addLog(
-      data.snapshots.length > 0
-        ? `📂 继续上次 · 已有 ${data.snapshots.length} 个快照`
+      saveCount > 0 || data.snapshots.length > 0
+        ? `📂 继续上次 · 已有 ${saveCount} 个存档`
         : "🌱 全新开始 · 输入第一个想法吧"
     );
   }
