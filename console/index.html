@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>Vibe-Coding 现场控制台</title>
+  <link rel="stylesheet" href="console.css" />
+</head>
+<body>
+  <main class="layout">
+    <section class="stage">
+      <iframe id="gameFrame" src="/game/" title="游戏区域"></iframe>
+    </section>
+    <aside class="panel">
+      <h1>Vibe 控制台 <span id="statusChip" class="chip">连接中…</span></h1>
+
+      <form id="promptForm">
+        <textarea
+          id="promptInput"
+          rows="3"
+          placeholder="用一句话描述你想要的改动，比如：接到的东西换成金币，再加上会扣分的炸弹"
+        ></textarea>
+        <button id="submitBtn" type="submit">🚀 开工</button>
+      </form>
+
+      <div id="log" class="log" aria-label="施工日志"></div>
+
+      <div class="versions">
+        <button id="saveBtn" type="button">💾 存档</button>
+        <button id="rollbackBtn" type="button">⏪ 回退</button>
+        <span id="saveInfo">还没有存档</span>
+      </div>
+      <div id="timeline" class="timeline" aria-label="版本时间线"></div>
+    </aside>
+  </main>
+  <script src="console.js"></script>
+</body>
+</html>

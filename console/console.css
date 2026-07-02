@@ -1,0 +1,112 @@
+/* 投影仪优先：大字号、高对比 */
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  font-family: system-ui, "PingFang SC", sans-serif;
+  background: #0f1220;
+  color: #eef;
+}
+.layout {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 16px;
+  height: 100vh;
+  padding: 16px;
+}
+.stage iframe {
+  width: 100%;
+  height: 100%;
+  border: 3px solid #2a2f4a;
+  border-radius: 12px;
+  background: #ffffff;
+}
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 380px;
+}
+h1 {
+  font-size: 24px;
+  margin: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.chip {
+  font-size: 16px;
+  background: #1f9d55;
+  border-radius: 999px;
+  padding: 4px 14px;
+}
+.chip.busy {
+  background: #b7791f;
+}
+#promptForm {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+textarea {
+  font-size: 20px;
+  font-family: inherit;
+  padding: 12px;
+  border-radius: 10px;
+  border: 2px solid #2a2f4a;
+  background: #171b30;
+  color: #eef;
+  resize: vertical;
+}
+button {
+  font-size: 20px;
+  padding: 12px 16px;
+  border-radius: 10px;
+  border: none;
+  background: #2f6df6;
+  color: #fff;
+  cursor: pointer;
+}
+button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.log {
+  flex: 1;
+  overflow-y: auto;
+  background: #171b30;
+  border-radius: 10px;
+  padding: 12px;
+  font-size: 19px;
+  line-height: 1.7;
+  min-height: 160px;
+}
+.versions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 18px;
+}
+#rollbackBtn {
+  background: #c0442c;
+}
+.timeline {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.version {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 16px;
+  padding: 6px 10px;
+  background: #2a2f4a;
+  border-radius: 10px;
+}
+.version button {
+  font-size: 15px;
+  padding: 6px 10px;
+  background: #3b4370;
+}
