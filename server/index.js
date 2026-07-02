@@ -226,7 +226,7 @@ if (require.main === module) {
     });
     const all = store.list();
     const saves = all.filter((s) => s.kind === "save").length;
-    console.log(`Vibe 服务器已启动：http://localhost:${baseConfig.PORT}（引擎：${baseConfig.ENGINE}）`);
+    console.log(`启构实验室服务器已启动：http://localhost:${baseConfig.PORT}（引擎：${baseConfig.ENGINE}）`);
     console.log(
       all.length > 0
         ? `检测到 ${saves} 个存档（共 ${all.length} 个快照），从上次状态继续；如需全新开始请先运行 ./clean.sh`
